@@ -55,6 +55,10 @@
     window.open(waUrl(t), "_blank", "noopener");
   });
 
+  // Revelado al hacer scroll
+  var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { threshold: .12 }) : null;
+  $$(".sec .wrap > *, .final > *, .stats > div").forEach(function (el) { el.classList.add("rv"); io ? io.observe(el) : el.classList.add("in"); });
+
   // Tracking de clics
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-track]");
