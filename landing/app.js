@@ -59,6 +59,11 @@
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { threshold: .12 }) : null;
   $$(".sec .wrap > *, .final > *, .stats > div").forEach(function (el) { el.classList.add("rv"); io ? io.observe(el) : el.classList.add("in"); });
 
+  // Lámina de rodilla a pantalla completa
+  var dlg = $("#kneeDlg");
+  $("#openKnee").addEventListener("click", function () { dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", ""); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+
   // Tracking de clics
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-track]");
