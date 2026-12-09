@@ -4,7 +4,6 @@
 window.SITE_CONFIG = {
   // WhatsApp: solo dígitos, con código de país (Chile = 56).
   // Número indicado como "Info. y número de teléfono": +56 9 2377 0665.
-  // (El currículum trae otro: 56992100626.) Confirmar cuál es el de pacientes.
   whatsapp: "56923770665",
   phoneDisplay: "+56 9 2377 0665",
 
