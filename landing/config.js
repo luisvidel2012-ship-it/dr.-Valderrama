@@ -20,7 +20,7 @@ window.SITE_CONFIG = {
       name: "Clínica Portada",
       address: "Av. Balmaceda 2648",
       city: "Antofagasta",
-      bookingUrl: "",
+      bookingUrl: "https://clinicaportada.cl/traumatologia-y-ortopedia/",
       mapsQuery: "Clínica Portada, Av. Balmaceda 2648, Antofagasta"
     },
     {
@@ -28,7 +28,7 @@ window.SITE_CONFIG = {
       name: "Bupa · Centro Médico Baquedano",
       address: "General Manuel Baquedano 298",
       city: "Antofagasta",
-      bookingUrl: "",
+      bookingUrl: "https://www.clinicabupaantofagasta.cl/centros-medicos-antofagasta/centro-medico-baquedano",
       mapsQuery: "Bupa Centro Médico Baquedano, General Manuel Baquedano 298, Antofagasta"
     },
     {
@@ -36,7 +36,7 @@ window.SITE_CONFIG = {
       name: "Bupa · Centro Médico Norte",
       address: "Av. Pedro Aguirre Cerda 8367",
       city: "Antofagasta",
-      bookingUrl: "",
+      bookingUrl: "https://www.clinicabupaantofagasta.cl/centros-medicos-antofagasta/centro-medico-norte",
       mapsQuery: "Bupa Centro Médico Norte, Av. Pedro Aguirre Cerda 8367, Antofagasta"
     }
   ]

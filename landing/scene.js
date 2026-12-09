@@ -127,31 +127,59 @@ function makeShoulder(M) {
   return out;
 }
 
-/* ---------- RODILLA (estilizada) ---------- */
+/* ---------- RODILLA DERECHA (vista anterior; lateral = +x) ---------- */
 function makeKnee(M) {
   const g = new THREE.Group(), A = {};
-  g.add(at(mesh(new THREE.CylinderGeometry(.5, .56, 3, 32), M.bone, M.wire), 0, 2.7, 0));
-  g.add(at(mesh(new THREE.CylinderGeometry(.56, .95, 1.1, 32), M.bone), 0, 1.2, 0));
-  [-1, 1].forEach(sx => {
-    const c = mesh(new THREE.SphereGeometry(.64, 40, 30), M.bone, M.wire); c.scale.set(1, 1.05, 1.15); c.position.set(sx * .52, .72, 0); g.add(c);
+  const lathe = (pts, seed, amp) => new THREE.Mesh(organic(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 56), amp || .03, 3, seed), M.bone);
+  // --- fémur distal ---
+  g.add(lathe([[.5, 4.4], [.52, 3.4], [.6, 2.6], [.9, 2.0], [1.22, 1.45], [1.3, 1.0], [1.0, .75], [.001, .7]], 1));
+  [[-1, .75, 1.05, 1.15], [1, .72, 1, 1.1]].forEach(([sx, r, sy, sz]) => {
+    const c = new THREE.Mesh(organic(new THREE.SphereGeometry(r, 44, 32), .02, 4, sx), M.bone); c.scale.set(1, sy, sz); c.position.set(sx * .62, .5, 0); g.add(c);
+    const k = ell(r * .96, 1, sy, sz, M.cart, sx * .62, .42, 0, 40, 28); g.add(k);                                  // cartílago condíleo
+    g.add(ell(.2, 1, 1, 1, M.bone, sx * 1.22, .78, 0.0, 16, 12));                                                   // epicóndilo
   });
-  const pl = mesh(new THREE.CylinderGeometry(1.2, 1.1, .24, 48), M.bone, M.wire); pl.scale.z = .85; pl.position.y = -.2; g.add(pl);
-  g.add(at(mesh(new THREE.CylinderGeometry(.5, .36, 3.3, 32), M.bone, M.wire), 0, -1.95, 0));
-  g.add(at(mesh(new THREE.CylinderGeometry(.17, .13, 3.1, 20), M.bone), 1.1, -1.75, -.15));
-  const pat = mesh(new THREE.SphereGeometry(.46, 32, 24), M.bone); pat.scale.set(1, 1.1, .45); pat.position.set(0, .85, 1.0); g.add(pat);
-  // meniscos (resaltados)
-  [-1, 1].forEach(sx => {
-    const w = new THREE.Group(); w.position.set(sx * .55, -.02, 0); w.rotation.y = sx < 0 ? 0 : Math.PI;
-    const t = mesh(new THREE.TorusGeometry(.52, .14, 16, 48, Math.PI * 1.5), M.hi); t.rotation.x = Math.PI / 2; t.scale.set(1, 1, 1.15); w.add(t); g.add(w);
-  });
-  // ligamentos cruzados
-  g.add(tube([[-.22, .55, .3], [-.05, .25, .1], [.25, -.05, -.1]], .08, M.lig));
-  g.add(tube([[.22, .55, -.25], [.05, .25, .0], [-.25, -.05, .2]], .08, M.lig));
-  A['Menisco'] = anchor(g, 'm', 1.25, -.1, .5, 'r');
-  A['Ligamento cruzado'] = anchor(g, 'l', -.05, .15, .15, 'l');
-  A['Cartílago femoral'] = anchor(g, 'c', -1.0, 1.05, .5, 'l');
-  g.userData.anchors = A; g.userData.h = 7;
-  return g;
+  g.add(ell(.55, .85, 1.0, .45, M.cart, 0, .85, .62, 30, 22));                                                     // tróclea femoral
+  // --- tibia proximal ---
+  const pl = ell(1, 1.5, .3, 1.1, M.bone, 0, -.36, 0, 48, 28); g.add(pl);
+  g.add(ell(1, 1.5, .02, 1.1, M.cart, 0, -.1, 0, 48, 12));                                                         // cartílago tibial
+  const ts = lathe([[1.0, -.5], [.8, -1.1], [.62, -1.9], [.52, -2.8], [.47, -3.8], [.4, -4.9], [.001, -4.95]], 2, .025); ts.scale.z = .85; g.add(ts);
+  g.add(ell(.3, 1, 1.5, .85, M.bone, 0, -1.45, .68, 24, 18));                                                      // tuberosidad tibial
+  [-.2, .2].forEach(x => g.add(ell(.2, 1, 1.2, 1, M.bone, x, -.02, 0, 16, 12)));                                   // eminencia intercondílea
+  // --- peroné ---
+  g.add(ell(.3, 1, 1, 1, M.bone, 1.2, -1.0, -.25, 24, 18));
+  g.add(new THREE.Mesh(organic(vtube([[1.16, -1.2, -.25], [1.12, -2.8, -.2], [1.0, -4.8, -.1]], t => .19 - .06 * t, 1, 40, 12), .02, 3, 3), M.bone));
+  // --- meniscos (C medial, casi O lateral) ---
+  const arc = (cx, a, b, t0, t1, n) => { const p = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; p.push([cx + a * Math.cos(t), -.03, b * Math.sin(t)]); } return p; };
+  g.add(new THREE.Mesh(vtube(arc(-.78, .75, .95, Math.PI * .32, Math.PI * 1.68, 40), t => .15 + .05 * Math.sin(t * Math.PI), .5, 60, 12), M.hi));
+  g.add(new THREE.Mesh(vtube(arc(.72, .62, .78, -Math.PI * .72, Math.PI * .72, 40), t => .15 + .05 * Math.sin(t * Math.PI), .5, 60, 12), M.hi));
+  // --- ligamentos cruzados ---
+  g.add(new THREE.Mesh(vtube([[-.05, -.05, .3], [.1, .3, .05], [.38, .75, -.3]], t => .1 + .03 * t, .8, 24, 12), M.lig));      // LCA
+  g.add(new THREE.Mesh(vtube([[.02, -.1, -.5], [-.08, .3, -.2], [-.35, .7, .15]], t => .11 + .03 * t, .8, 24, 12), M.lig));    // LCP
+  // --- colaterales ---
+  g.add(new THREE.Mesh(vtube([[-1.3, .78, .0], [-1.22, -.5, .1], [-1.0, -2.3, .2]], t => .15 + .05 * Math.sin(t * Math.PI), .3, 30, 12), M.lig)); // tibial (MCL)
+  g.add(new THREE.Mesh(vtube([[1.24, .78, .0], [1.3, -.1, -.1], [1.2, -.9, -.22]], t => .09, 1, 20, 10), M.lig));              // peroneo (LCL)
+  // --- aparato extensor (translúcido para ver los cruzados) ---
+  const ext = new THREE.Group();
+  const bt = M.bone.clone(); bt.transparent = true; bt.opacity = .5; bt.depthWrite = false;
+  const lt = M.lig.clone(); lt.opacity = .5; lt.depthWrite = false;
+  const pat = new THREE.Mesh(organic(new THREE.SphereGeometry(.55, 36, 26), .02, 5, 8), bt); pat.scale.set(.95, 1.1, .42); pat.position.set(0, .62, 1.18); ext.add(pat);
+  ext.add(new THREE.Mesh(vtube([[0, 3.0, .75], [0, 1.9, 1.05], [0, 1.2, 1.18]], t => .34 - .08 * t, .3, 30, 14), lt));   // tendón cuadricipital
+  ext.add(new THREE.Mesh(vtube([[0, .05, 1.14], [0, -.7, 1.0], [0, -1.4, .78]], t => .2, .35, 30, 14), lt));            // tendón rotuliano
+  g.add(ext);
+  // cápsula
+  g.add(ell(1.6, 1.0, .75, .9, M.caps, 0, .15, .05, 40, 28));
+  A['Fémur'] = anchor(g, 'a', .6, 3.2, 0, 'r');
+  A['Rótula'] = anchor(g, 'b', -.35, .95, 1.4, 'l');
+  A['LCA'] = anchor(g, 'c', .25, .45, -.1, 'r');
+  A['LCP'] = anchor(g, 'd', -.2, .4, -.15, 'l');
+  A['Menisco medial'] = anchor(g, 'e', -1.45, -.05, .3, 'l');
+  A['Menisco lateral'] = anchor(g, 'f', 1.3, -.05, .4, 'r');
+  A['Tendón rotuliano'] = anchor(g, 'h', .2, -.8, 1.05, 'r');
+  A['Colateral tibial'] = anchor(g, 'i', -1.2, -1.5, .15, 'l');
+  const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  g.position.sub(c);
+  const out = new THREE.Group(); out.add(g); out.userData.anchors = A; out.userData.h = Math.max(sz.y, sz.x * 1.6);
+  return out;
 }
 
 /* ---------- escena genérica ---------- */
@@ -178,7 +206,7 @@ function createScene(canvas, opt) {
   const models = { hombro: shoulder, rodilla: knee };
   if (opt.mode === 'both') {
     shoulder.position.set(-1.7, 1.9, 0); shoulder.scale.multiplyScalar(.82);
-    knee.position.set(2.7, -2.0, -1); knee.scale.multiplyScalar(.7); knee.rotation.z = .3;
+    knee.position.set(2.7, -2.0, -1); knee.scale.multiplyScalar(.92); knee.rotation.z = .3;
     root.add(shoulder, knee);
   } else { root.add(shoulder, knee); knee.visible = false; }
 
@@ -246,7 +274,7 @@ function createScene(canvas, opt) {
       const e = 1 - Math.pow(1 - S.swap, 3);
       Object.keys(models).forEach(k => { const m = models[k], on = k === S.kind; const s = m.userData.k * (on ? .6 + .4 * e : 1.0 - .4 * e);
         m.scale.setScalar(Math.max(.001, s)); if (!on && S.swap >= 1) m.visible = false; });
-      if (S.kind === 'rodilla') models.rodilla.position.y = -.2; else models.hombro.position.y = 0;
+      if (S.kind === 'rodilla') models.rodilla.position.y = 0; else models.hombro.position.y = 0;
       updHots();
     }
     rings.rotation.z = t * .08; rings.rotation.y = t * .05; pts.rotation.y = t * .03;
