@@ -20,22 +20,23 @@
   });
   $("#igLink").href = C.instagram;
   $("#telLink").href = "tel:+" + C.whatsapp;
-  $("#telLink").textContent = "Llamar · " + C.phoneDisplay;
+  $("#telLink").textContent = "Coordinación de cirugías · " + C.phoneDisplay;
 
   // Centros
   var box = $("#centers"), sel = $("#centroSel");
   C.centers.forEach(function (c) {
     var hasUrl = !!c.bookingUrl;
-    var href = hasUrl ? c.bookingUrl : waUrl("Hola Dr. Valderrama, quisiera agendar una consulta en " + c.name + ".");
     var maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(c.mapsQuery);
     var el = document.createElement("article");
     el.className = "center";
+    var book = hasUrl
+      ? '<a class="btn btn-primary" target="_blank" rel="noopener" data-track="agendar_' + c.id + '" href="' + esc(c.bookingUrl) + '">Agendar en el sitio de la clínica</a>'
+      : '<span class="btn btn-primary is-off" role="note">Enlace de agenda pendiente</span>';
     el.innerHTML =
       '<div class="pin" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="10" r="2.500"/></svg></div>' +
       '<h3>' + esc(c.name) + '</h3>' +
       '<p>' + esc(c.address) + ', ' + esc(c.city) + '</p>' +
-      '<div class="center-a">' +
-        '<a class="btn btn-primary" target="_blank" rel="noopener" data-track="agendar_' + c.id + '" href="' + esc(href) + '">' + (hasUrl ? "Agendar en línea" : "Agendar por WhatsApp") + '</a>' +
+      '<div class="center-a">' + book +
         '<a class="btn btn-ghost" target="_blank" rel="noopener" href="' + maps + '">Cómo llegar</a>' +
       '</div>';
     box.appendChild(el);

@@ -2,7 +2,8 @@
    CONFIGURACIÓN DEL LANDING — editar solo este archivo
    ============================================================ */
 window.SITE_CONFIG = {
-  // WhatsApp: solo dígitos, con código de país (Chile = 56).
+  // WhatsApp EXCLUSIVO para coordinación y planificación de cirugías (no para agendar consultas).
+  // Solo dígitos, con código de país (Chile = 56).
   // Número indicado como "Info. y número de teléfono": +56 9 2377 0665.
   whatsapp: "56923770665",
   phoneDisplay: "+56 9 2377 0665",
@@ -11,7 +12,8 @@ window.SITE_CONFIG = {
   instagram: "https://www.instagram.com/dr.danielvalderrama/",
 
   // Centros de atención. Pega en `bookingUrl` el enlace de agendamiento de cada uno.
-  // Si queda vacío (""), el botón "Agendar" abre WhatsApp con el centro ya indicado.
+  // Pegar aquí la URL del sitio web de cada clínica para agendar. Nunca usar WhatsApp para esto.
+  // Mientras esté vacío, el botón aparece inactivo ("Enlace de agenda pendiente").
   centers: [
     {
       id: "portada",

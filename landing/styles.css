@@ -109,3 +109,6 @@ summary{cursor:pointer;font:700 1rem var(--fh);color:var(--navy);padding:14px 0}
 .dlg img{width:100%;height:auto;display:block;border-radius:12px}.dlg p{margin:8px 4px 0;font-size:.85rem;color:#4a5875}
 .x{position:absolute;right:14px;top:14px;width:40px;height:40px;border-radius:50%;border:0;background:var(--navy-i);color:#fff;font-size:1rem;cursor:pointer}
 @media(max-width:860px){.duo.knee{grid-template-columns:1fr}}
+.is-off{opacity:.55;cursor:not-allowed;background:#5b6b8c!important}.is-off:hover{transform:none;box-shadow:none}
+.only{margin:-6px 0 0;font-size:.85rem;color:#4a5875}
+.is-off{text-align:center}
