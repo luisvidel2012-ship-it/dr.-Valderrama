@@ -7,11 +7,14 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /* ---------- materiales (uno por escena/renderer) ---------- */
 function makeMats() {
   return {
-    bone: new THREE.MeshPhysicalMaterial({ color: 0xe3edff, roughness: .32, metalness: .05, clearcoat: .9, clearcoatRoughness: .25,
-      transparent: true, opacity: .9, emissive: 0x0a3a8a, emissiveIntensity: .28, side: THREE.DoubleSide }),
-    hi: new THREE.MeshStandardMaterial({ color: 0x059ff6, emissive: 0x059ff6, emissiveIntensity: 1.5, roughness: .25, metalness: .1 }),
-    lig: new THREE.MeshStandardMaterial({ color: 0x7fd0ff, emissive: 0x2062ce, emissiveIntensity: 1.1, roughness: .4 }),
-    wire: new THREE.LineBasicMaterial({ color: 0x059ff6, transparent: true, opacity: .05 })
+    bone: new THREE.MeshPhysicalMaterial({ color: 0xd8cca8, roughness: .55, metalness: 0, clearcoat: .35, clearcoatRoughness: .5,
+      emissive: 0x0b2f7a, emissiveIntensity: .12, side: THREE.DoubleSide }),
+    cart: new THREE.MeshPhysicalMaterial({ color: 0xcfe9fb, roughness: .25, clearcoat: .8, transparent: true, opacity: .92, emissive: 0x2a8fe0, emissiveIntensity: .25 }),
+    lig: new THREE.MeshStandardMaterial({ color: 0xf1eee6, roughness: .55, transparent: true, opacity: .9, emissive: 0x5a7bb8, emissiveIntensity: .15, side: THREE.DoubleSide }),
+    caps: new THREE.MeshPhysicalMaterial({ color: 0xbfe3ff, roughness: .2, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }),
+    hi: new THREE.MeshStandardMaterial({ color: 0x059ff6, emissive: 0x059ff6, emissiveIntensity: 1.35, roughness: .3, metalness: .1, transparent: true, opacity: .92, side: THREE.DoubleSide }),
+    groove: new THREE.MeshStandardMaterial({ color: 0x9a927a, roughness: .8 }),
+    wire: new THREE.LineBasicMaterial({ color: 0x059ff6, transparent: true, opacity: .04 })
   };
 }
 function mesh(geo, mat, wire) {
@@ -23,36 +26,105 @@ function tube(pts, r, mat) {
   return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 40, r, 12), mat);
 }
 function at(m, x, y, z) { m.position.set(x, y, z); return m; }
-function anchor(parent, name, x, y, z) {
-  const o = new THREE.Object3D(); o.position.set(x, y, z); o.name = name; parent.add(o); return o;
+function anchor(parent, name, x, y, z, side) {
+  const o = new THREE.Object3D(); o.position.set(x, y, z); o.name = name; o.userData.side = side || 'r'; parent.add(o); return o;
+}
+/* ruido suave sobre la superficie: da aspecto óseo orgánico */
+function organic(geo, amp, f, seed) {
+  geo.computeVertexNormals();
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = (Math.sin(x * f + seed) * Math.cos(y * f * 1.3 + seed * .7) + Math.sin(z * f * 1.7 + x * f * .5) * .6) * amp;
+    p.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k);
+  }
+  geo.computeVertexNormals(); return geo;
+}
+/* tubo de radio variable (clavícula, ligamentos, espina escapular...) */
+function vtube(pts, rfn, flat, seg, rad) {
+  seg = seg || 60; rad = rad || 14; flat = flat == null ? 1 : flat;
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+  const fr = curve.computeFrenetFrames(seg, false), pos = [], idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, P = curve.getPointAt(t), N = fr.normals[i], B = fr.binormals[i], r = rfn(t);
+    for (let j = 0; j < rad; j++) { const a = j / rad * Math.PI * 2, c = Math.cos(a), s = Math.sin(a) * flat;
+      pos.push(P.x + r * (c * N.x + s * B.x), P.y + r * (c * N.y + s * B.y), P.z + r * (c * N.z + s * B.z)); }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) {
+    const a = i * rad + j, b = i * rad + (j + 1) % rad, c = (i + 1) * rad + j, d = (i + 1) * rad + (j + 1) % rad;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function ell(r, sx, sy, sz, mat, x, y, z, w, h) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, w || 32, h || 24), mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); return m;
 }
 
-/* ---------- HOMBRO (estilizado) ---------- */
+/* ---------- HOMBRO DERECHO (vista anterior; lateral = -x) ---------- */
 function makeShoulder(M) {
   const g = new THREE.Group(), A = {};
-  const hum = new THREE.Group(); hum.rotation.z = -0.32;
-  const head = mesh(new THREE.SphereGeometry(.82, 48, 36), M.bone, M.wire); head.position.set(-.3, .3, 0); hum.add(head);
-  const tub = mesh(new THREE.SphereGeometry(.4, 32, 24), M.bone); tub.position.set(.38, .2, .2); hum.add(tub);
-  const neck = mesh(new THREE.CylinderGeometry(.55, .38, 1.1, 32), M.bone, M.wire); neck.position.set(.05, -.6, 0); hum.add(neck);
-  const shaft = mesh(new THREE.CylinderGeometry(.36, .26, 3.4, 32), M.bone, M.wire); shaft.position.set(.08, -2.5, 0); hum.add(shaft);
+  // --- húmero proximal (origen = centro de la cabeza) ---
+  const hum = new THREE.Group(); hum.position.set(-.95, .05, .05); hum.rotation.z = -.28;
+  const prof = [[.0, -.5], [.55, -.5], [.62, -.75], [.92, -1.15], [.86, -1.6], [.6, -2.1], [.5, -2.8], [.47, -4.2], [.44, -5.6], [.3, -6.2]].map(p => new THREE.Vector2(p[0] === 0 ? .001 : p[0], p[1]));
+  const shaft = new THREE.Mesh(organic(new THREE.LatheGeometry(prof, 56), .035, 3.2, 1.3), M.bone); hum.add(shaft);
+  hum.add(new THREE.Mesh(new THREE.SphereGeometry(.9, 56, 40), M.bone));             // cabeza
+  const hc = ell(.9, 1, 1, 1, M.cart, .02, .02, .02, 48, 32); hc.scale.setScalar(.985); hum.add(hc);
+  const gt = new THREE.Mesh(organic(new THREE.SphereGeometry(.62, 36, 28), .05, 5, 2), M.bone); gt.scale.set(.85, 1.05, .95); gt.position.set(-.82, -.38, .02); hum.add(gt); // tubérculo mayor
+  const lt = new THREE.Mesh(organic(new THREE.SphereGeometry(.32, 24, 20), .03, 6, 3), M.bone); lt.position.set(-.05, -.6, .66); hum.add(lt);                  // tubérculo menor
+  hum.add(tube([[-.42, -.5, .72], [-.38, -1.4, .6], [-.36, -2.4, .5]], .06, M.groove));                                                                        // corredera bicipital
+  const dt = new THREE.Mesh(organic(new THREE.SphereGeometry(.34, 20, 16), .04, 7, 1), M.bone); dt.scale.set(.7, 1.5, .7); dt.position.set(-.3, -3.3, .12); hum.add(dt); // V deltoidea
   g.add(hum);
-  // glenoides + escápula
-  const gl = mesh(new THREE.SphereGeometry(.9, 32, 24), M.bone); gl.scale.set(.28, 1, .72); gl.position.set(-1.45, .3, 0); g.add(gl);
-  const s = new THREE.Shape(); s.moveTo(0, 0);
-  s.bezierCurveTo(1.2, .4, 1.9, -.6, 1.5, -1.9); s.bezierCurveTo(1.1, -3.1, .2, -3.3, -.3, -2.3); s.bezierCurveTo(-.6, -1.3, -.4, -.4, 0, 0);
-  const sc = mesh(new THREE.ExtrudeGeometry(s, { depth: .16, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 3, curveSegments: 28 }), M.bone, M.wire);
-  sc.scale.set(-1.15, 1.05, 1); sc.position.set(-1.55, .7, -.45); sc.rotation.y = .45; g.add(sc);
-  // acromion + clavícula
-  g.add(tube([[-1.6, 1, -.1], [-1.2, 1.7, 0], [-.2, 1.85, .05], [.7, 1.45, .1]], .17, M.bone));
-  g.add(tube([[.7, 1.45, .1], [-.6, 1.3, .8], [-2.4, 1.0, 1.15], [-3.4, .7, 1.2]], .14, M.bone));
-  // manguito rotador (resaltado)
-  const cuff = mesh(new THREE.TorusGeometry(.9, .13, 18, 64, Math.PI * 1.15), M.hi);
-  cuff.position.set(-.3, .3, 0); cuff.rotation.z = -.15; cuff.scale.z = 1.1; hum.add(cuff);
-  A['Manguito rotador'] = anchor(hum, 'm', .3, 1.15, .3);
-  A['Cabeza humeral'] = anchor(hum, 'c', -.9, .2, .5);
-  A['Acromion'] = anchor(g, 'a', -.7, 1.95, .1);
-  g.userData.anchors = A; g.userData.h = 6;
-  return g;
+  // --- escápula: cuerpo triangular ---
+  const sh = new THREE.Shape(); sh.moveTo(.25, -.5);
+  sh.bezierCurveTo(.5, -1.8, 1.0, -3.2, 1.9, -4.5);       // borde lateral
+  sh.bezierCurveTo(2.4, -4.2, 2.9, -2.5, 3.5, .35);        // borde medial
+  sh.bezierCurveTo(2.6, .75, 1.6, .55, .95, .55);          // borde superior
+  sh.bezierCurveTo(.5, .5, .2, .1, .25, -.5);
+  const sg = new THREE.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: true, bevelSize: .12, bevelThickness: .1, bevelSegments: 4, curveSegments: 40 });
+  const sc = new THREE.Mesh(organic(sg, .03, 2.4, 4), M.bone); sc.position.set(-.1, -.1, -.95); sc.rotation.y = .5; g.add(sc);
+  // espina escapular + acromion
+  g.add(new THREE.Mesh(vtube([[3.3, .35, -2.1], [2.2, .75, -1.4], [1.0, 1.05, -.6], [.0, 1.2, -.05]], t => .27 - .12 * t, .55), M.bone));
+  const ac = new THREE.Mesh(organic(new THREE.SphereGeometry(.8, 32, 20), .03, 4, 5), M.bone); ac.scale.set(1.15, .17, .62); ac.position.set(-.55, 1.22, .28); ac.rotation.set(0, -.25, .12); g.add(ac);
+  // apófisis coracoides (gancho)
+  g.add(new THREE.Mesh(vtube([[.75, .55, -.45], [.65, .95, .0], [.35, .95, .5], [-.25, .72, .95]], t => .24 - .1 * t, .8), M.bone));
+  // glenoides, cartílago y labrum
+  const gl = ell(.58, .26, 1.15, .78, M.cart, -.03, -.25, .04); g.add(gl);
+  const lab = new THREE.Group(); lab.position.set(-.1, -.25, .04); lab.rotation.y = Math.PI / 2; lab.scale.set(.78, 1.5, 1);
+  lab.add(new THREE.Mesh(new THREE.TorusGeometry(.6, .07, 14, 48), M.lig)); g.add(lab);
+  // --- clavícula (S) + articulación AC ---
+  const cl = [[-.7, 1.4, .3], [.3, 1.55, .8], [1.5, 1.45, 1.2], [2.8, 1.25, 1.0], [3.95, 1.1, .55]];
+  g.add(new THREE.Mesh(organic(vtube(cl, t => .15 + .08 * Math.sin(t * Math.PI) * .6 + .12 * t * t, 1, 70, 16), .02, 3, 6), M.bone));
+  g.add(ell(.27, 1, 1, 1, M.bone, 3.98, 1.1, .55));
+  // --- ligamentos ---
+  g.add(new THREE.Mesh(vtube([[.78, .98, .0], [1.0, 1.2, .5], [1.35, 1.4, 1.0]], t => .2 - .07 * t, .3, 20, 12), M.lig));      // conoideo
+  g.add(new THREE.Mesh(vtube([[.4, .95, .45], [.65, 1.25, .75], [.95, 1.47, 1.05]], t => .17 + .1 * t, .3, 20, 12), M.lig));     // trapezoide
+  g.add(new THREE.Mesh(vtube([[-.28, .76, .92], [-.4, 1.0, .65], [-.62, 1.2, .38]], t => .15 + .05 * t, .3, 20, 12), M.lig));   // coracoacromial
+  g.add(new THREE.Mesh(vtube([[-.72, 1.4, .35], [-.55, 1.38, .3]], t => .2, .35, 6, 10), M.lig));                                // acromioclavicular
+  // cápsula articular (translúcida)
+  const cap = ell(1.15, 1.25, 1.1, 1.05, M.caps, -.5, -.1, .05, 40, 28); g.add(cap);
+  // --- manguito rotador (resaltado) ---
+  const cuff = new THREE.Mesh(new THREE.SphereGeometry(.96, 48, 24, 0, Math.PI * 2, 0, Math.PI * .4), M.hi); cuff.position.copy(hum.position); cuff.rotation.z = .55; cuff.scale.set(1.03, 1.03, 1.03); cuff.material = M.hi.clone(); cuff.material.opacity = .8; cuff.material.emissiveIntensity = 1.0; g.add(cuff);
+  g.add(new THREE.Mesh(vtube([[1.0, .95, -.55], [.1, 1.0, -.2], [-.9, .85, .0], [-1.35, .45, .08]], t => .3 - .08 * t, .4, 30, 14), M.hi)); // supraespinoso
+  // --- caja torácica: esternón y costillas ---
+  const st = new THREE.Mesh(new THREE.CapsuleGeometry(.27, 3.2, 8, 20), M.bone); st.scale.z = .4; st.position.set(4.6, -.35, .8); g.add(st);
+  for (let k = 0; k < 4; k++) {
+    const pts = [], y0 = .75 - k * .85;
+    for (let i = 0; i <= 12; i++) { const f = .04 + (.5 - .04) * i / 12, ph = f * Math.PI;
+      pts.push([4.6 - 3.4 * Math.cos(ph), y0 - ph * 1.05, -2.4 + 3.2 * Math.sin(ph)]); }
+    g.add(new THREE.Mesh(vtube(pts, t => .13, .6, 50, 10), M.bone));
+  }
+  A['Clavícula'] = anchor(g, 'a', 2.0, 1.62, 1.2, 'r');
+  A['Acromion'] = anchor(g, 'b', -.7, 1.55, .3, 'l');
+  A['Apófisis coracoides'] = anchor(g, 'c', -.2, .85, .95, 'r');
+  A['Manguito rotador'] = anchor(g, 'd', -1.55, .95, .35, 'l');
+  A['Cabeza humeral'] = anchor(g, 'e', -1.75, -.2, .9, 'l');
+  A['Escápula'] = anchor(g, 'f', 2.2, -2.2, -1.2, 'r');
+  A['Húmero'] = anchor(g, 'h', -2.45, -3.0, .35, 'l');
+  const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  g.position.sub(c);                         // centra el conjunto para que gire sobre su centro
+  const out = new THREE.Group(); out.add(g);
+  out.userData.anchors = A; out.userData.h = Math.max(sz.y, sz.x * .85);
+  return out;
 }
 
 /* ---------- RODILLA (estilizada) ---------- */
@@ -75,9 +147,9 @@ function makeKnee(M) {
   // ligamentos cruzados
   g.add(tube([[-.22, .55, .3], [-.05, .25, .1], [.25, -.05, -.1]], .08, M.lig));
   g.add(tube([[.22, .55, -.25], [.05, .25, .0], [-.25, -.05, .2]], .08, M.lig));
-  A['Menisco'] = anchor(g, 'm', 1.25, -.1, .5);
-  A['Ligamento cruzado'] = anchor(g, 'l', -.05, .15, .15);
-  A['Cartílago femoral'] = anchor(g, 'c', -1.0, 1.05, .5);
+  A['Menisco'] = anchor(g, 'm', 1.25, -.1, .5, 'r');
+  A['Ligamento cruzado'] = anchor(g, 'l', -.05, .15, .15, 'l');
+  A['Cartílago femoral'] = anchor(g, 'c', -1.0, 1.05, .5, 'l');
   g.userData.anchors = A; g.userData.h = 7;
   return g;
 }
@@ -92,9 +164,9 @@ function createScene(canvas, opt) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
   const camera = new THREE.PerspectiveCamera(36, 1, .1, 100); camera.position.set(0, 0, 14);
-  const key = new THREE.DirectionalLight(0xbfe6ff, 2.2); key.position.set(4, 6, 6); scene.add(key);
+  const key = new THREE.DirectionalLight(0xfff1d6, 2.4); key.position.set(4, 6, 6); scene.add(key);
   const rim = new THREE.PointLight(0x059ff6, 90, 30); rim.position.set(-6, -2, -4); scene.add(rim);
   const rim2 = new THREE.PointLight(0x2062ce, 70, 30); rim2.position.set(6, 3, -3); scene.add(rim2);
 
@@ -105,8 +177,8 @@ function createScene(canvas, opt) {
   fit(shoulder); fit(knee);
   const models = { hombro: shoulder, rodilla: knee };
   if (opt.mode === 'both') {
-    shoulder.position.set(-1.6, 1.6, 0); shoulder.scale.multiplyScalar(.8);
-    knee.position.set(2.1, -1.0, -1); knee.scale.multiplyScalar(.78); knee.rotation.z = .35;
+    shoulder.position.set(-1.7, 1.9, 0); shoulder.scale.multiplyScalar(.82);
+    knee.position.set(2.7, -2.0, -1); knee.scale.multiplyScalar(.7); knee.rotation.z = .3;
     root.add(shoulder, knee);
   } else { root.add(shoulder, knee); knee.visible = false; }
 
@@ -127,7 +199,7 @@ function createScene(canvas, opt) {
   const S = { visible: false, w: 1, h: 1, mx: 0, my: 0, drag: 0, dragging: false, userY: 0, kind: 'hombro', scroll: 0, t0: performance.now(), swap: 1 };
   function resize() {
     const r = host.getBoundingClientRect(); S.w = Math.max(1, r.width); S.h = Math.max(1, r.height);
-    renderer.setSize(S.w, S.h, false); camera.aspect = S.w / S.h; camera.position.z = S.w / S.h < .8 ? 17 : 14; if (opt.mode === 'both') root.position.x = S.w / S.h > 1.25 ? 3.4 : 0; camera.updateProjectionMatrix();
+    renderer.setSize(S.w, S.h, false); camera.aspect = S.w / S.h; camera.position.z = S.w / S.h < .8 ? 17 : 14; if (opt.mode === 'both') root.position.x = S.w / S.h > 1.25 ? 3.3 : 0; camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(host); resize();
   new IntersectionObserver(e => { S.visible = e[0].isIntersecting; if (S.visible) loop(); }, { threshold: 0 }).observe(host);
@@ -147,7 +219,7 @@ function createScene(canvas, opt) {
   function buildHots() {
     if (!hotBox) return; hotBox.innerHTML = ''; hots = [];
     const A = models[S.kind].userData.anchors;
-    Object.keys(A).forEach(name => { const el = document.createElement('div'); el.className = 'hot' + (['Ligamento cruzado','Cartílago femoral','Acromion','Cabeza humeral'].includes(name) ? ' l' : ''); el.innerHTML = '<i></i><span>' + name + '</span>'; hotBox.appendChild(el); hots.push({ el, o: A[name] }); });
+    Object.keys(A).forEach(name => { const el = document.createElement('div'); el.className = 'hot' + (A[name].userData.side === 'l' ? ' l' : ''); el.innerHTML = '<i></i><span>' + name + '</span>'; hotBox.appendChild(el); hots.push({ el, o: A[name] }); });
   }
   const v = new THREE.Vector3();
   function updHots() {
@@ -166,7 +238,7 @@ function createScene(canvas, opt) {
       root.rotation.x = S.my * .25;
       shoulder.rotation.y = reduce ? .6 : t * .22; knee.rotation.y = reduce ? -.5 : -t * .18 + .4;
       camera.position.y = -p * 1.5;
-      shoulder.position.y = 1.6 + Math.sin(t * .8) * .15; knee.position.y = -1 + Math.cos(t * .7) * .15;
+      shoulder.position.y = 1.9 + Math.sin(t * .8) * .15; knee.position.y = -2.0 + Math.cos(t * .7) * .15;
     } else {
       if (!S.dragging && !reduce) S.userY += .0035;
       root.rotation.y += (S.userY - root.rotation.y) * .12; root.rotation.x = Math.sin(t * .4) * .06;
@@ -174,7 +246,7 @@ function createScene(canvas, opt) {
       const e = 1 - Math.pow(1 - S.swap, 3);
       Object.keys(models).forEach(k => { const m = models[k], on = k === S.kind; const s = m.userData.k * (on ? .6 + .4 * e : 1.0 - .4 * e);
         m.scale.setScalar(Math.max(.001, s)); if (!on && S.swap >= 1) m.visible = false; });
-      if (S.kind === 'rodilla') models.rodilla.position.y = -.2; else models.hombro.position.y = .6;
+      if (S.kind === 'rodilla') models.rodilla.position.y = -.2; else models.hombro.position.y = 0;
       updHots();
     }
     rings.rotation.z = t * .08; rings.rotation.y = t * .05; pts.rotation.y = t * .03;
@@ -186,7 +258,7 @@ function createScene(canvas, opt) {
 }
 
 const hero = document.getElementById('heroGL');
-if (hero) createScene(hero, { mode: 'both', size: 7.2 });
+if (hero) createScene(hero, { mode: 'both', size: 5.6 });
 const show = document.getElementById('showGL');
 if (show) {
   const api = createScene(show, { mode: 'single', interactive: true, hotspots: '#hotspots', size: 7.4 });
