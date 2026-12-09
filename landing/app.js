@@ -43,17 +43,24 @@
   });
   var any = document.createElement("option"); any.textContent = "Sin preferencia"; sel.appendChild(any);
 
-  // Formulario -> WhatsApp
-  $("#waForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var f = e.target, v = function (n) { return f.elements[n].value.trim(); };
-    if (!v("nombre")) { f.elements.nombre.focus(); f.elements.nombre.setAttribute("aria-invalid", "true"); return; }
-    var t = "Hola Dr. Valderrama, soy " + v("nombre") + ".\n" +
+  // Formulario -> WhatsApp (enlace real, funciona en cualquier visor)
+  var form = $("#waForm"), send = $("#waSend");
+  function msg() {
+    var v = function (n) { return form.elements[n].value.trim(); };
+    return "Hola Dr. Valderrama, soy " + (v("nombre") || "[nombre]") + ".\n" +
       "Motivo: " + v("motivo") + "\nArticulación: " + v("art") + "\nCentro preferido: " + v("centro") +
       (v("msg") ? "\nDetalle: " + v("msg") : "");
-    track("wa_form_submit", { motivo: v("motivo"), art: v("art") });
-    window.open(waUrl(t), "_blank", "noopener");
+  }
+  function refresh() { send.href = waUrl(msg()); }
+  form.addEventListener("input", refresh); form.addEventListener("change", refresh);
+  form.addEventListener("submit", function (e) { e.preventDefault(); });
+  send.addEventListener("click", function (e) {
+    if (!form.elements.nombre.value.trim()) {
+      e.preventDefault(); form.elements.nombre.setAttribute("aria-invalid", "true"); form.elements.nombre.focus(); return;
+    }
+    form.elements.nombre.removeAttribute("aria-invalid"); refresh(); track("wa_form_submit");
   });
+  refresh();
 
   // Revelado al hacer scroll
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { threshold: .12 }) : null;

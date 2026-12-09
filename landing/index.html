@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dr. Daniel Valderrama Mora · Traumatólogo, cirugía de hombro y rodilla · Antofagasta</title>
+<meta name="claude:search" content="Landing page de una consulta de traumatología: hero cinematográfico con modelos 3D de hombro y rodilla, explorador de anatomía interactivo, ilustraciones y video educativos, centros de atención con botones para agendar y un formulario que abre WhatsApp para coordinar cirugías. Fondo azul marino con acentos cian. También llamada sitio web médico o landing de cirugía ortopédica.">
 <meta name="description" content="Traumatólogo y ortopedista, subespecialista en cirugía de hombro y rodilla en Antofagasta. Agenda tu consulta en Clínica Portada o Bupa, o coordina tu cirugía por WhatsApp.">
 <meta name="theme-color" content="#02297F">
 <meta property="og:title" content="Dr. Daniel Valderrama Mora · Cirugía de hombro y rodilla">
@@ -253,8 +254,8 @@
       <label>Cuéntanos brevemente (opcional)
         <textarea name="msg" rows="3" placeholder="Ej: dolor de hombro hace 3 meses, resonancia con lesión de manguito"></textarea>
       </label>
-      <button class="btn btn-wa block" type="submit" data-track="wa_form">Abrir WhatsApp</button>
-      <small>Se abrirá WhatsApp con tu mensaje listo para enviar. No escribas datos sensibles innecesarios.</small>
+      <a class="btn btn-wa block" id="waSend" target="_blank" rel="noopener" href="#" data-track="wa_form">Abrir WhatsApp</a>
+      <small id="waHint">Escribe tu nombre para continuar. Se abrirá WhatsApp con tu mensaje listo para enviar; no incluyas datos sensibles innecesarios.</small>
     </form>
   </div>
 </section>
